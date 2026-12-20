@@ -203,6 +203,23 @@ export async function authenticateFoundry(
     throw new Error(`FoundryVTT authentication failed (HTTP ${joinRes.status}): ${msg}`);
   }
 
-  logger.info('FoundryVTT authentication successful', { userId });
-  return { session, userId };
+  // FoundryVTT v14.371+ rotates the session on a successful join (session-
+  // fixation hardening): the pre-join cookie stays anonymous, so the socket
+  // would get `session: null`. Adopt the rotated cookie when one is sent.
+  const rotated = rotatedSession(joinRes.headers?.['set-cookie']);
+  const authed = rotated ?? session;
+  logger.info('FoundryVTT authentication successful', { userId, rotated: !!rotated });
+  return { session: authed, userId };
+}
+
+/** Session id from a POST /join Set-Cookie header, if the server rotated it. */
+export function rotatedSession(setCookie: string | string[] | undefined): string | undefined {
+  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+  for (const c of list) {
+    const m = c.match(/(?:^|;\s*)session=([^;]+)/);
+    if (m?.[1]) {
+      return m[1];
+    }
+  }
+  return undefined;
 }
