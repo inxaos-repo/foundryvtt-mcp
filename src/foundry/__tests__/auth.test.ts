@@ -360,3 +360,30 @@ describe('authenticateFoundry — POST /join body key spellings (#222)', () => {
     );
   });
 });
+
+describe('authenticateFoundry — v14.371 session rotation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockJoinCookieResponse();
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('adopts the rotated session cookie from POST /join', async () => {
+    mockAxios.post = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: { 'set-cookie': ['session=rotated-after-join; Path=/; HttpOnly'] },
+      data: { status: 'success', redirect: '/game' },
+    });
+    const res = await authenticateFoundry('http://localhost:30000', 'aaaaaaaaaaaaaaaa', '');
+    expect(res.session).toBe('rotated-after-join');
+  });
+
+  it('keeps the pre-join session when the server does not rotate', async () => {
+    mockJoinPostSuccess();
+    const res = await authenticateFoundry('http://localhost:30000', 'aaaaaaaaaaaaaaaa', 'pw');
+    expect(res.session).toBe('test-session-cookie');
+  });
+});
