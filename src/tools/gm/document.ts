@@ -74,13 +74,15 @@ export const DOCUMENT_TYPES: Record<string, { parent?: string[] }> = {
   MeasuredTemplate: { parent: ['Scene'] },
   ActiveEffect: { parent: ['Actor', 'Item'] },
   FogExploration: {},
+  // World settings (e.g. system counters like dune.momentum). value is a JSON string.
+  Setting: {},
 };
 
 export const documentTools: GmToolSpec[] = [
   {
     name: 'gm_document',
     description:
-      'Generic create/update/delete/get for any Foundry document or embedded document (Scene, Token, Wall, AmbientLight, AmbientSound, Note, Tile, Drawing, Region, Actor, Item, ActiveEffect, JournalEntry, JournalEntryPage, RollTable, Combat, Combatant, ChatMessage, Playlist, PlaylistSound…). Use the specific tools first; this is the escape hatch. Embedded types need parentType+parentId. update takes data (or its alias updates): object(s) each with _id, or a single object plus id; delete needs ids. Writes require FOUNDRY_WRITE_ENABLED=true. Creating or editing script macros (Macro type "script") additionally requires FOUNDRY_ALLOW_SCRIPT_MACROS=true; chat macros are always allowed.',
+      'Generic create/update/delete/get for any Foundry document or embedded document (Scene, Token, Wall, AmbientLight, AmbientSound, Note, Tile, Drawing, Region, Actor, Item, ActiveEffect, JournalEntry, JournalEntryPage, RollTable, Combat, Combatant, ChatMessage, Playlist, PlaylistSound, Setting…). Setting = world setting {key:"<ns>.<name>", value:<JSON string>}; get with query {key}. Use the specific tools first; this is the escape hatch. Embedded types need parentType+parentId. update takes data (or its alias updates): object(s) each with _id, or a single object plus id; delete needs ids. Writes require FOUNDRY_WRITE_ENABLED=true. Creating or editing script macros (Macro type "script") additionally requires FOUNDRY_ALLOW_SCRIPT_MACROS=true; chat macros are always allowed.',
     inputSchema: {
       type: 'object',
       properties: {
