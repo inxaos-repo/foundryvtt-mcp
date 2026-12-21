@@ -126,6 +126,7 @@ export function makeClient(w = makeWorld()) {
     gmModify,
     gmGet: vi.fn(async () => []),
     gmEmit: vi.fn(async () => true),
+    emitTalkingActorsAudio: vi.fn(async () => 'mcp-test'),
     updateTokens: FoundryClient.prototype.updateTokens,
     waitForViewedScene: vi.fn(async (ids: string[]) => ids),
   } as unknown as FoundryClient;

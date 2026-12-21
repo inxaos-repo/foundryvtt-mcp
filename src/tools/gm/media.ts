@@ -1,6 +1,7 @@
 import {
   embedded,
   findByIdOrName,
+  GmToolError,
   getScene,
   type Obj,
   ok,
@@ -57,6 +58,39 @@ export const mediaTools: GmToolSpec[] = [
       }
       await client.gmEmit('showEntry', uuid, { force: true, ...(users.length ? { users } : {}) });
       return ok(`📖 Showed "${label}" to ${users.length || 'all'} player(s)`, { uuid });
+    },
+  },
+  {
+    name: 'broadcast_speech',
+    description:
+      'Play synthesized speech (base64 audio, e.g. mp3) on every connected client through the Talking Actors module (acd-talking-actors must be active in the world; each client plays it with its active TTS connector). Text is the caption/history line.' +
+      WRITE_NOTE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        audioBase64: { type: 'string', description: 'Encoded audio bytes (mp3 recommended)' },
+        text: { type: 'string', description: 'What is being said' },
+      },
+      required: ['audioBase64'],
+    },
+    async run(client, args) {
+      const w = world(client) as unknown as { modules?: Array<{ id?: string; active?: boolean }> };
+      const mod = (w.modules ?? []).find((m) => m.id === 'acd-talking-actors');
+      if (mod && mod.active === false) {
+        throw new GmToolError('acd-talking-actors is not active in this world');
+      }
+      const audio = Buffer.from(str(args, 'audioBase64') as string, 'base64');
+      if (!audio.length) {
+        throw new GmToolError('audioBase64 is empty');
+      }
+      if (audio.length > 8 * 1024 * 1024) {
+        throw new GmToolError('audio larger than 8 MB');
+      }
+      const id = await client.emitTalkingActorsAudio(
+        new Uint8Array(audio),
+        str(args, 'text', false) ?? '',
+      );
+      return ok(`🔊 Broadcast ${audio.length} bytes of speech (${id})`);
     },
   },
   {

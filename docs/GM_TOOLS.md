@@ -25,7 +25,7 @@ assistant to write code that your players' browsers will run.
 | Chat and dice | `post_chat`, `read_chat`, `gm_roll`, `system_roll`, `roll_table` |
 | Combat | `start_encounter`, `roll_initiative`, `combat_control`, `get_turn_order` |
 | Actors | `apply_damage`, `set_condition`, `adjust_item_quantity` |
-| Presentation | `share_journal`, `control_audio` |
+| Presentation | `share_journal`, `control_audio`, `broadcast_speech` (Talking Actors audio to all clients) |
 | Party and content | `list_party`, `import_from_compendium`, `lookup_rule` |
 
 ## Foundry behaviour worth knowing
