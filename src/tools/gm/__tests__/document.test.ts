@@ -53,6 +53,26 @@ describe('gm_document', () => {
       expect.objectContaining({ updates: [{ name: 'B', _id: ID(1) }] }),
     );
   });
+  it('gm_document defaults ChatMessage author to the connected user', async () => {
+    const { client, gmModify } = makeClient();
+    gmModify.mockResolvedValueOnce([{ _id: ID(9) }]);
+    await run('gm_document', client, {
+      action: 'create',
+      documentType: 'ChatMessage',
+      data: [{ content: 'a' }, { content: 'b', author: ID(2) }],
+    });
+    expect(gmModify).toHaveBeenLastCalledWith(
+      'ChatMessage',
+      'create',
+      expect.objectContaining({
+        data: [
+          { content: 'a', author: 'assistant0000001' },
+          { content: 'b', author: ID(2) },
+        ],
+      }),
+    );
+  });
+
   it('gm_document sends token position updates as movements', async () => {
     const { client, gmModify } = makeClient();
     await run('gm_document', client, {

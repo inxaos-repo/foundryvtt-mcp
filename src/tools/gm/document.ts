@@ -185,6 +185,12 @@ export const documentTools: GmToolSpec[] = [
         await guardScriptMacros(client, action, list);
       }
       if (action === 'create') {
+        if (type === 'ChatMessage') {
+          // Foundry v14 rejects ChatMessage without author ("author: may not be
+          // null"); the browser client fills it in, the socket API does not.
+          const me = world(client).userId;
+          list = list.map((d) => (d.author ? d : { ...d, author: me }));
+        }
         const res = (await client.gmModify(type, 'create', { ...base, data: list })) as Obj[];
         return ok(
           `✅ Created ${res.length} ${type}: ${res.map((r) => `${r.name ?? ''} (${r._id})`).join(', ')}`,
