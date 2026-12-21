@@ -515,6 +515,13 @@ export class FoundryClient {
    */
   private onSocketConnect = (): void => {
     this._isConnected = true;
+    // A reconnect may land on a different world (the GM switched worlds while
+    // the link was down). Let the world watcher re-check right away.
+    try {
+      this.reconnectListener?.();
+    } catch {
+      // listener errors must never break the socket handler
+    }
     logger.info('FoundryVTT socket reconnected — cached world data is still stale until refreshed');
   };
 
@@ -544,6 +551,58 @@ export class FoundryClient {
     this.socket.off('disconnect', this.onSocketDisconnect);
     this.socket.disconnect();
     this.socket = null;
+  }
+
+  /** Called after socket.io re-establishes the link on its own. */
+  private reconnectListener: (() => void) | null = null;
+
+  /**
+   * Registers a callback fired whenever socket.io reconnects on its own.
+   * Used by `WorldWatcher` to detect a world switch immediately.
+   */
+  setReconnectListener(listener: (() => void) | null): void {
+    this.reconnectListener = listener;
+  }
+
+  /**
+   * Id of the world whose data is currently cached, or null when nothing is
+   * loaded (REST mode, or between a world switch and the reload).
+   */
+  getLoadedWorldId(): string | null {
+    const id = this.worldData?.world?.id;
+    return typeof id === 'string' && id !== '' ? id : null;
+  }
+
+  /**
+   * Asks FoundryVTT which world is active via core's unauthenticated
+   * `GET /api/status` (`{ active, world, version, ... }`). Returns
+   * `{ active: false }` when the server is in setup or unreachable.
+   */
+  async fetchServerStatus(): Promise<{ active: boolean; world: string | null }> {
+    try {
+      const res = await this.http.get('/api/status', {
+        timeout: Math.min(this.config.timeout ?? 10000, 10000),
+      });
+      const data = (res?.data ?? {}) as { active?: unknown; world?: unknown };
+      const world = typeof data.world === 'string' && data.world !== '' ? data.world : null;
+      return { active: data.active !== false && world !== null, world };
+    } catch {
+      return { active: false, world: null };
+    }
+  }
+
+  /**
+   * Drops the socket, session and every cached world snapshot, then logs in
+   * again from scratch. Used after the active world changed: the old session
+   * cookie belongs to the old world and the cache describes the old world.
+   */
+  async reconnect(): Promise<void> {
+    this.detachSocket();
+    this.worldData = null;
+    this.worldDataStale = false;
+    this._isConnected = false;
+    this.viewedScenes.clear();
+    await this.connect();
   }
 
   async disconnect(): Promise<void> {

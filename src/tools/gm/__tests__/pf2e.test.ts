@@ -214,7 +214,7 @@ describe('pf2e system_roll and set_condition', () => {
       value: 3,
     });
     expect(gmModify.mock.calls[0]?.slice(0, 2)).toEqual(['Item', 'update']);
-    expect((gmModify.mock.calls[0]![2] as { updates: unknown }).updates).toEqual([
+    expect((gmModify.mock.calls[0]?.[2] as { updates: unknown }).updates).toEqual([
       { _id: 'f1', 'system.value.value': 3 },
     ]);
     const off = await run('set_condition', client, {

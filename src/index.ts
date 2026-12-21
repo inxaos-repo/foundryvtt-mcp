@@ -32,12 +32,15 @@ import {
 import { config } from './config/index.js';
 import { DiagnosticsClient } from './diagnostics/client.js';
 import { FoundryClient, type FoundryClientConfig } from './foundry/client.js';
+import { WorldWatcher } from './foundry/world-watcher.js';
+import { McpHttpServer } from './http-server.js';
 import {
   getAllResources,
   getAllTools,
   routeResourceRequest,
   routeToolRequest,
 } from './tools/index.js';
+import { cache } from './utils/cache-instance.js';
 import { DiagnosticSystem } from './utils/diagnostics.js';
 import { logger } from './utils/logger.js';
 
@@ -47,6 +50,8 @@ import { logger } from './utils/logger.js';
  */
 class FoundryMCPServer {
   private server: Server;
+  private httpServer: McpHttpServer | null = null;
+  private worldWatcher: WorldWatcher | null = null;
   private foundryClient: FoundryClient;
   private diagnosticsClient: DiagnosticsClient;
   private diagnosticSystem: DiagnosticSystem;
@@ -56,19 +61,6 @@ class FoundryMCPServer {
    * Initializes the MCP server, FoundryVTT client, and sets up all handlers.
    */
   constructor() {
-    this.server = new Server(
-      {
-        name: config.serverName,
-        version: config.serverVersion,
-      },
-      {
-        capabilities: {
-          resources: {},
-          tools: {},
-        },
-      },
-    );
-
     // Initialize FoundryVTT client with configuration
     const clientConfig: FoundryClientConfig = {
       baseUrl: config.foundry.url,
@@ -98,16 +90,33 @@ class FoundryMCPServer {
     // Initialize DiagnosticSystem
     this.diagnosticSystem = new DiagnosticSystem(this.foundryClient);
 
-    this.setupHandlers();
+    this.server = this.createMcpServer();
   }
 
   /**
    * Sets up all MCP request handlers for tools, resources, and functionality.
    * @private
    */
-  private setupHandlers(): void {
+  createMcpServer(): Server {
+    const server = new Server(
+      {
+        name: config.serverName,
+        version: config.serverVersion,
+      },
+      {
+        capabilities: {
+          resources: {},
+          tools: {},
+        },
+      },
+    );
+    this.setupHandlers(server);
+    return server;
+  }
+
+  private setupHandlers(server: Server): void {
     // List available tools
-    this.server.setRequestHandler(ListToolsRequestSchema, async () => {
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
       logger.info('Listing available tools');
       return {
         tools: getAllTools(),
@@ -115,7 +124,7 @@ class FoundryMCPServer {
     });
 
     // List available resources
-    this.server.setRequestHandler(ListResourcesRequestSchema, async () => {
+    server.setRequestHandler(ListResourcesRequestSchema, async () => {
       logger.info('Listing available resources');
       return {
         resources: getAllResources(),
@@ -123,7 +132,7 @@ class FoundryMCPServer {
     });
 
     // Handle tool calls
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
       logger.info('Executing tool', { name, args });
 
@@ -150,7 +159,7 @@ class FoundryMCPServer {
     });
 
     // Handle resource reads
-    this.server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+    server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
       const { uri } = request.params;
       logger.info('Reading resource', { uri });
 
@@ -177,13 +186,41 @@ class FoundryMCPServer {
    */
   async start(): Promise<void> {
     try {
-      // Connect to FoundryVTT
-      await this.foundryClient.connect();
-      logger.info('Connected to FoundryVTT successfully');
+      const httpMode = (process.env.MCP_TRANSPORT ?? 'stdio').toLowerCase() === 'http';
 
-      // Start the MCP server
-      const transport = new StdioServerTransport();
-      await this.server.connect(transport);
+      // Connect to FoundryVTT. In HTTP mode a failed connect (e.g. no world
+      // active yet) is not fatal: the world watcher keeps retrying.
+      try {
+        await this.foundryClient.connect();
+        logger.info('Connected to FoundryVTT successfully');
+      } catch (error) {
+        if (!httpMode) {
+          throw error;
+        }
+        logger.warn('Initial FoundryVTT connect failed; world watcher will retry', error);
+      }
+
+      this.startWorldWatcher();
+
+      if (httpMode) {
+        this.httpServer = new McpHttpServer({
+          port: Number(process.env.MCP_HTTP_PORT ?? 8000),
+          host: process.env.MCP_HTTP_HOST ?? '0.0.0.0',
+          path: process.env.MCP_HTTP_PATH ?? '/mcp',
+          healthPath: '/healthz',
+          sessionTimeoutMs: Number(process.env.MCP_SESSION_TIMEOUT_MS ?? 900000),
+          maxSessions: Number(process.env.MCP_MAX_SESSIONS ?? 64),
+          createServer: () => this.createMcpServer(),
+          health: () => ({
+            foundryConnected: this.foundryClient.isConnected(),
+            world: this.foundryClient.getLoadedWorldId(),
+          }),
+        });
+        await this.httpServer.listen();
+      } else {
+        const transport = new StdioServerTransport();
+        await this.server.connect(transport);
+      }
       logger.info('FoundryVTT MCP Server started successfully');
     } catch (error) {
       logger.error('Failed to start server:', error);
@@ -195,8 +232,28 @@ class FoundryMCPServer {
    * Gracefully shuts down the server and connections.
    * @returns Promise that resolves when shutdown is complete
    */
+  /**
+   * Watches for a switch of the active Foundry world (Socket.IO mode only)
+   * and reloads session + caches when it happens.
+   */
+  private startWorldWatcher(): void {
+    if (config.foundry.apiKey) {
+      return;
+    }
+    const intervalMs = Number(process.env.FOUNDRY_WORLD_POLL_MS ?? 30000);
+    this.worldWatcher = new WorldWatcher(this.foundryClient, {
+      intervalMs: Number.isFinite(intervalMs) ? intervalMs : 30000,
+      clearCaches: () => cache.clear(),
+      onWorldChanged: (previous, current) =>
+        logger.info('Now serving FoundryVTT world', { previous, current }),
+    });
+    this.worldWatcher.start();
+  }
+
   async shutdown(): Promise<void> {
     try {
+      this.worldWatcher?.stop();
+      await this.httpServer?.close();
       await this.foundryClient.disconnect();
       logger.info('FoundryVTT MCP Server shutdown completed');
     } catch (error) {
