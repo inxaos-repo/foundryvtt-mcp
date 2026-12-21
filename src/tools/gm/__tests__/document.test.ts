@@ -17,6 +17,30 @@ describe('gm_document', () => {
     });
     expect(ok.text).toContain('Updated 1 Actor');
   });
+  it('gm_document reads world and compendium Items without a parent', async () => {
+    const { client } = makeClient();
+    const gmGet = (client as unknown as { gmGet: ReturnType<typeof vi.fn> }).gmGet;
+    gmGet.mockResolvedValueOnce([{ _id: 'w', name: 'Sword', type: 'weapon' }]);
+    const world = await run('gm_document', client, { action: 'get', documentType: 'Item' });
+    expect(world.res.isError).toBeFalsy();
+    expect(world.text).toContain('1 Item document(s)');
+    gmGet.mockResolvedValueOnce([{ _id: 'c', name: 'Sword', type: 'weapon' }]);
+    const pack = await run('gm_document', client, {
+      action: 'get',
+      documentType: 'Item',
+      pack: 'ose.equipment',
+      query: { _id: 'c' },
+    });
+    expect(pack.text).toContain('1 Item document(s)');
+    expect(gmGet.mock.calls.at(-1)?.[1]).toMatchObject({ pack: 'ose.equipment' });
+    const bad = await run('gm_document', client, {
+      action: 'get',
+      documentType: 'Item',
+      parentType: 'Scene',
+      parentId: ID(1),
+    });
+    expect(bad.res.isError).toBe(true);
+  });
   it('gm_document get filters embedded results by query', async () => {
     const { client } = makeClient();
     (client as unknown as { gmGet: ReturnType<typeof vi.fn> }).gmGet.mockResolvedValueOnce([
