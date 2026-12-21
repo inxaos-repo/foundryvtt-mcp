@@ -52,9 +52,13 @@ export const compendiumTools: GmToolSpec[] = [
       const index = (await client.gmGet(type, {
         pack,
         index: true,
-        indexFields: ['name'],
+        indexFields: ['_id', 'name'],
       })) as Array<Obj & { _id: string; name: string }>;
       const hit = findByIdOrName(index, key, `${pack} entry`);
+      if (!hit._id) {
+        // An index without ids would make the fetch below return the pack's first document.
+        throw new GmToolError(`${pack} index returned no _id for "${key}"`);
+      }
       const uuid = `Compendium.${pack}.${type}.${hit._id}`;
       const coll: Record<string, string> = {
         Actor: 'actors',
@@ -72,7 +76,7 @@ export const compendiumTools: GmToolSpec[] = [
       let doc = existing;
       if (!doc) {
         const [src] = (await client.gmGet(type, { pack, query: { _id: hit._id } })) as Obj[];
-        if (!src) {
+        if (!src || (src._id !== undefined && src._id !== hit._id)) {
           throw new GmToolError(`Could not load ${uuid}`);
         }
         const data = structuredClone(src);
