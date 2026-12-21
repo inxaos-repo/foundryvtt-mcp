@@ -4,7 +4,6 @@
  * Handles NPC generation, loot generation, and rule lookups.
  */
 
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import type { FoundryClient } from '../../foundry/client.js';
 import { withToolError } from './utils.js';
 

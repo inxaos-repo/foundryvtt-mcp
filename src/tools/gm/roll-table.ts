@@ -130,7 +130,7 @@ export function drawFrom(table: RollTable, rng: () => number = Math.random): Dra
   );
 }
 
-function card(table: RollTable, results: TableResult[]): string {
+function card(_table: RollTable, results: TableResult[]): string {
   const items = results
     .map((r) => {
       const link = resultLink(r);

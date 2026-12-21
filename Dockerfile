@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# foundryvtt-mcp behind supergateway: stdio MCP -> streamable HTTP on :8000 (/mcp)
+# foundryvtt-mcp native Streamable HTTP on :8000 (/mcp): many MCP sessions share one Foundry socket
 FROM oven/bun:1 AS build
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -12,11 +12,10 @@ RUN rm -rf node_modules && bun install --frozen-lockfile --production --ignore-s
 FROM node:24-slim
 ENV NODE_ENV=production
 WORKDIR /app
-RUN npm install -g supergateway@4.2.0 && npm cache clean --force
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 8000
-# Stateful: one stdio child (= one Foundry socket login) per MCP session.
-CMD ["supergateway", "--stdio", "node /app/dist/index.js", "--outputTransport", "streamableHttp", "--stateful", "--sessionTimeout", "900000", "--port", "8000", "--streamableHttpPath", "/mcp", "--healthEndpoint", "/healthz"]
+ENV MCP_TRANSPORT=http MCP_HTTP_PORT=8000 MCP_HTTP_PATH=/mcp MCP_SESSION_TIMEOUT_MS=900000 FOUNDRY_WORLD_POLL_MS=30000
+CMD ["node", "/app/dist/index.js"]

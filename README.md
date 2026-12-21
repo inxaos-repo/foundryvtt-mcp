@@ -275,3 +275,9 @@ MIT License — see [LICENSE](LICENSE) for details.
 - FoundryVTT team for the excellent VTT platform
 - Anthropic for the Model Context Protocol
 - The tabletop gaming community for inspiration and feedback
+
+## Concurrent sessions and world switches
+
+See [docs/http-sessions-and-world-switch.md](docs/http-sessions-and-world-switch.md):
+`MCP_TRANSPORT=http` serves many MCP sessions over one shared Foundry
+connection, and the server reloads automatically when the active world changes.
