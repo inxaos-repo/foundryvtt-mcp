@@ -47,11 +47,12 @@ export async function guardScriptMacros(
   }
 }
 
-/** Document types gm_document may touch, with their parent (if embedded). */
-export const DOCUMENT_TYPES: Record<string, { parent?: string[] }> = {
+/** Document types gm_document may touch, with their parent (if embedded).
+ * `worldToo`: may also live at world level or in a compendium (parent optional). */
+export const DOCUMENT_TYPES: Record<string, { parent?: string[]; worldToo?: boolean }> = {
   Scene: {},
   Actor: {},
-  Item: { parent: ['Actor'] },
+  Item: { parent: ['Actor'], worldToo: true },
   JournalEntry: {},
   JournalEntryPage: { parent: ['JournalEntry'] },
   RollTable: {},
@@ -128,7 +129,7 @@ export const documentTools: GmToolSpec[] = [
       const parentType = str(args, 'parentType', false);
       const parentId = str(args, 'parentId', false);
       let parentUuid: string | undefined;
-      if (spec.parent) {
+      if (spec.parent && !(spec.worldToo && !parentType && !parentId)) {
         if (!parentType || !parentId) {
           throw new GmToolError(
             `${type} is embedded: pass parentType (${spec.parent.join('|')}) and parentId`,
