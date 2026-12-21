@@ -11,6 +11,18 @@ describe('sharing, party and rules', () => {
       { force: true },
     );
   });
+  it('broadcast_speech sends decoded audio to Talking Actors', async () => {
+    const { client } = makeClient();
+    const { text } = await run('broadcast_speech', client, {
+      audioBase64: Buffer.from('ID3abc').toString('base64'),
+      text: 'Hello',
+    });
+    const fn = (client as unknown as { emitTalkingActorsAudio: ReturnType<typeof vi.fn> })
+      .emitTalkingActorsAudio;
+    expect(Buffer.from(fn.mock.calls[0][0]).toString()).toBe('ID3abc');
+    expect(fn.mock.calls[0][1]).toBe('Hello');
+    expect(text).toContain('6 bytes');
+  });
   it('list_party shows online and characters', async () => {
     const { client } = makeClient();
     const { text } = await run('list_party', client, {});

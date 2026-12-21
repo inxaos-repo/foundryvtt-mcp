@@ -1188,6 +1188,38 @@ export class FoundryClient {
   }
 
   /**
+   * Broadcasts synthesized speech using the Talking Actors (acd-talking-actors)
+   * chunked transfer protocol, so every client with that module plays it via
+   * its active TTS connector. Only this one module channel is allowed. The
+   * Foundry server relays `module.<id>` to the other clients in the world.
+   */
+  async emitTalkingActorsAudio(
+    audio: Uint8Array,
+    text: string,
+    chunkSize = 128 * 1024,
+  ): Promise<string> {
+    this.assertWriteable();
+    const socket = this.socket as Socket;
+    const transferId = `mcp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const count = Math.max(1, Math.ceil(audio.length / chunkSize));
+    for (let index = 0; index < count; index++) {
+      const data = Buffer.from(audio.subarray(index * chunkSize, (index + 1) * chunkSize));
+      socket.emit('module.acd-talking-actors', {
+        transferId,
+        index,
+        count,
+        data,
+        text,
+        historyItemId: null,
+      });
+      if (count > 1) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    }
+    return transferId;
+  }
+
+  /**
    * Emits one of a fixed allow-list of GM socket events (no arbitrary events,
    * no code evaluation). Events the server acks are awaited; the rest are
    * fire-and-forget: only `showEntry` takes an acknowledgement callback in v14.

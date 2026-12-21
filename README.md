@@ -181,7 +181,7 @@ Tools for running a session end to end. Writes require `FOUNDRY_WRITE_ENABLED=tr
 - **Chat and dice:** `post_chat`, `read_chat`, `gm_roll`, `system_roll` (per-system adapters)
 - **Combat:** `start_encounter`, `roll_initiative`, `combat_control`, `get_turn_order`
 - **Actors:** `apply_damage`, `set_condition`, `adjust_item_quantity`
-- **Presentation and party:** `share_journal`, `control_audio`, `list_party`, `import_from_compendium`
+- **Presentation and party:** `share_journal`, `control_audio`, `broadcast_speech`, `list_party`, `import_from_compendium`
 
 ### World
 
