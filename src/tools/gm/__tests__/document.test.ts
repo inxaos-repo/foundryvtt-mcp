@@ -41,6 +41,29 @@ describe('gm_document', () => {
     });
     expect(bad.res.isError).toBe(true);
   });
+  it('gm_document reads Users without secrets and only lets character change', async () => {
+    const { client } = makeClient();
+    const gmGet = (client as unknown as { gmGet: ReturnType<typeof vi.fn> }).gmGet;
+    gmGet.mockResolvedValueOnce([{ _id: ID(1), name: 'P', role: 1, password: 'hash', salt: 's' }]);
+    const got = await run('gm_document', client, { action: 'get', documentType: 'User' });
+    expect(got.text).toContain('1 User document(s)');
+    expect(got.text).not.toContain('hash');
+    const ok = await run('gm_document', client, {
+      action: 'update',
+      documentType: 'User',
+      data: [{ _id: ID(1), character: ID(2) }],
+    });
+    expect(ok.text).toContain('Updated 1 User');
+    for (const bad of [
+      { action: 'update', data: [{ _id: ID(1), role: 4 }] },
+      { action: 'update', data: [{ _id: ID(1), character: ID(2), password: 'x' }] },
+      { action: 'create', data: [{ character: ID(2) }] },
+      { action: 'delete', ids: [ID(1)] },
+    ]) {
+      const r = await run('gm_document', client, { documentType: 'User', ...bad });
+      expect(r.res.isError).toBe(true);
+    }
+  });
   it('gm_document get filters embedded results by query', async () => {
     const { client } = makeClient();
     (client as unknown as { gmGet: ReturnType<typeof vi.fn> }).gmGet.mockResolvedValueOnce([
