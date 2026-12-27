@@ -77,13 +77,25 @@ export const DOCUMENT_TYPES: Record<string, { parent?: string[]; worldToo?: bool
   FogExploration: {},
   // World settings (e.g. system counters like dune.momentum). value is a JSON string.
   Setting: {},
+  // Users: read a safe subset, and set the assigned character only.
+  User: {},
 };
+
+const USER_FIELDS = ['_id', 'name', 'role', 'character'] as const;
+
+/** Users may only have their assigned character changed: never role, name or password. */
+function guardUserWrite(action: string, list: Obj[]): void {
+  const allowed = list.every((d) => Object.keys(d).every((k) => k === '_id' || k === 'character'));
+  if (action !== 'update' || !allowed) {
+    throw new GmToolError('User documents: only get, and update of {_id, character}, are allowed');
+  }
+}
 
 export const documentTools: GmToolSpec[] = [
   {
     name: 'gm_document',
     description:
-      'Generic create/update/delete/get for any Foundry document or embedded document (Scene, Token, Wall, AmbientLight, AmbientSound, Note, Tile, Drawing, Region, Actor, Item, ActiveEffect, JournalEntry, JournalEntryPage, RollTable, Combat, Combatant, ChatMessage, Playlist, PlaylistSound, Setting…). Setting = world setting {key:"<ns>.<name>", value:<JSON string>}; get with query {key}. Use the specific tools first; this is the escape hatch. Embedded types need parentType+parentId. update takes data (or its alias updates): object(s) each with _id, or a single object plus id; delete needs ids. Writes require FOUNDRY_WRITE_ENABLED=true. Creating or editing script macros (Macro type "script") additionally requires FOUNDRY_ALLOW_SCRIPT_MACROS=true; chat macros are always allowed.',
+      'Generic create/update/delete/get for any Foundry document or embedded document (Scene, Token, Wall, AmbientLight, AmbientSound, Note, Tile, Drawing, Region, Actor, Item, ActiveEffect, JournalEntry, JournalEntryPage, RollTable, Combat, Combatant, ChatMessage, Playlist, PlaylistSound, Setting…). User = get (id, name, role, character) and update of {_id, character} only. Setting = world setting {key:"<ns>.<name>", value:<JSON string>}; get with query {key}. Use the specific tools first; this is the escape hatch. Embedded types need parentType+parentId. update takes data (or its alias updates): object(s) each with _id, or a single object plus id; delete needs ids. Writes require FOUNDRY_WRITE_ENABLED=true. Creating or editing script macros (Macro type "script") additionally requires FOUNDRY_ALLOW_SCRIPT_MACROS=true; chat macros are always allowed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -154,9 +166,15 @@ export const documentTools: GmToolSpec[] = [
         if (parentUuid) {
           res = res.filter((d) => Object.entries(query).every(([k, v]) => d[k] === v));
         }
+        if (type === 'User') {
+          res = res.map((u) => Object.fromEntries(USER_FIELDS.map((k) => [k, u[k] ?? null])));
+        }
         return ok(`📄 ${res.length} ${type} document(s)`, res.slice(0, 50));
       }
       if (action === 'delete') {
+        if (type === 'User') {
+          guardUserWrite(action, []);
+        }
         const ids = strList(args, 'ids');
         if (!ids.length) {
           throw new GmToolError('delete needs ids');
@@ -178,6 +196,9 @@ export const documentTools: GmToolSpec[] = [
       const id = str(args, 'id', false);
       if (action === 'update' && id && list.length === 1 && list[0]?._id === undefined) {
         list = [{ ...(list[0] as Obj), _id: id }];
+      }
+      if (type === 'User') {
+        guardUserWrite(action, list);
       }
       if (type === 'Macro' && !parentUuid) {
         if (action === 'update' && !list.every((d) => typeof d._id === 'string')) {
