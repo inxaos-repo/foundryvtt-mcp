@@ -14,6 +14,23 @@ import { type GmToolSpec, WRITE_NOTE } from './tool-spec.js';
 
 export const mediaTools: GmToolSpec[] = [
   {
+    name: 'set_pause',
+    description: `Pause or unpause the game for everyone. Foundry starts every world paused, and players cannot move tokens until a GM unpauses it. Foundry sends no acknowledgement for this.${WRITE_NOTE}`,
+    inputSchema: {
+      type: 'object',
+      properties: { paused: { type: 'boolean', description: 'false = let players act' } },
+      required: ['paused'],
+    },
+    async run(client, args) {
+      if (typeof args.paused !== 'boolean') {
+        throw new GmToolError('paused must be true or false');
+      }
+      // Same call as the client's own game.togglePause(paused, { broadcast: true }).
+      await client.gmEmit('pause', args.paused, { broadcast: true });
+      return ok(args.paused ? 'Game paused.' : 'Game unpaused.', { paused: args.paused });
+    },
+  },
+  {
     name: 'share_journal',
     description:
       'Show a journal entry or page to players (pops it open on their screens), or share an image URL/path. Defaults to all players.' +
