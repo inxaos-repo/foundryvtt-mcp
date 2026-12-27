@@ -1285,7 +1285,7 @@ export class FoundryClient {
    * Always write-gated, since every one is visible to players.
    */
   async gmEmit(
-    event: 'pullToScene' | 'resetFog' | 'shareImage' | 'showEntry',
+    event: 'pause' | 'pullToScene' | 'resetFog' | 'shareImage' | 'showEntry',
     ...args: unknown[]
   ): Promise<unknown> {
     this.assertWriteable();

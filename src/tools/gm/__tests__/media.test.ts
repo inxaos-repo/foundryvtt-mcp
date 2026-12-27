@@ -11,6 +11,20 @@ describe('sharing, party and rules', () => {
       { force: true },
     );
   });
+  it('set_pause emits the client pause event', async () => {
+    const { client } = makeClient();
+    const emit = (client as unknown as { gmEmit: ReturnType<typeof vi.fn> }).gmEmit;
+    const { text } = await run('set_pause', client, { paused: false });
+    expect(emit).toHaveBeenCalledWith('pause', false, { broadcast: true });
+    expect(text).toContain('Game unpaused.');
+  });
+  it('set_pause refuses a missing or non-boolean state', async () => {
+    const { client } = makeClient();
+    const emit = (client as unknown as { gmEmit: ReturnType<typeof vi.fn> }).gmEmit;
+    const { text } = await run('set_pause', client, { paused: 'false' });
+    expect(text).toContain('true or false');
+    expect(emit).not.toHaveBeenCalled();
+  });
   it('broadcast_speech sends decoded audio to Talking Actors', async () => {
     const { client } = makeClient();
     const { text } = await run('broadcast_speech', client, {
