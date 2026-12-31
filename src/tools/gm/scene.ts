@@ -846,6 +846,42 @@ export const sceneTools: GmToolSpec[] = [
     },
   },
   {
+    name: 'set_pause',
+    description:
+      'Pause or unpause the game for everyone. Foundry starts every world paused and ' +
+      'only a GM can lift it: players cannot move their tokens while paused, and the core ' +
+      'pause banner covers the centre of the map. Pass paused=false to resume play; the ' +
+      'banner clears automatically once the game is unpaused (it only shows while paused).' +
+      WRITE_NOTE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        paused: {
+          type: 'boolean',
+          description: 'true to pause the game, false to resume play',
+        },
+      },
+      required: ['paused'],
+    },
+    async run(client, args) {
+      const paused = bool(args, 'paused');
+      if (typeof paused !== 'boolean') {
+        throw new GmToolError('paused is required and must be a boolean');
+      }
+      // Foundry has no document for pause state; the GM broadcasts the core
+      // `pause` socket event and the server relays it to every client. It is
+      // not acknowledged, so this is fire-and-forget like the other gmEmit
+      // events.
+      await client.gmEmit('pause', paused);
+      return ok(
+        paused
+          ? '⏸️ Game paused for all players.'
+          : '▶️ Game resumed for all players (pause banner cleared).',
+        { paused },
+      );
+    },
+  },
+  {
     name: 'get_fog_state',
     description:
       'Read which users have explored fog saved on a scene and when it was last updated (no image data).',
