@@ -179,14 +179,14 @@ describe('scene tools', () => {
   it('set_pause unpauses by broadcasting the pause socket event', async () => {
     const { client } = makeClient();
     const { text } = await run('set_pause', client, { paused: false });
-    expect(emitCalls(client)).toEqual([['pause', false]]);
+    expect(emitCalls(client)).toEqual([['pause', false, {}]]);
     expect(text).toContain('resumed');
   });
 
   it('set_pause pauses when paused=true', async () => {
     const { client } = makeClient();
     const { text } = await run('set_pause', client, { paused: true });
-    expect(emitCalls(client)).toEqual([['pause', true]]);
+    expect(emitCalls(client)).toEqual([['pause', true, {}]]);
     expect(text).toContain('paused');
   });
 

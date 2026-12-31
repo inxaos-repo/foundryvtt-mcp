@@ -872,7 +872,10 @@ export const sceneTools: GmToolSpec[] = [
       // `pause` socket event and the server relays it to every client. It is
       // not acknowledged, so this is fire-and-forget like the other gmEmit
       // events.
-      await client.gmEmit('pause', paused);
+      // The options object is required: the server writes `userId` into it and
+      // without one it throws after setting its own flag, before telling the
+      // connected clients, which then keep their pause banner until a reload.
+      await client.gmEmit('pause', paused, {});
       return ok(
         paused
           ? '⏸️ Game paused for all players.'
